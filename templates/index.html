@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>News Aggregator Dashboard</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 2rem;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+
+        .btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .card {
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.2s ease;
+        }
+
+        .card:hover {
+            border-color: var(--text-secondary);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .source-badge {
+            display: inline-block;
+            background-color: rgba(59, 130, 246, 0.1);
+            color: var(--accent-color);
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 1rem;
+            align-self: flex-start;
+        }
+
+        .card-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            text-decoration: none;
+            margin-bottom: auto;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            line-height: 1.4;
+        }
+
+        .card-title:hover {
+            color: var(--accent-color);
+        }
+
+        .card-footer {
+            margin-top: 1.5rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #notification {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background-color: #10b981;
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            opacity: 0;
+            transform: translateY(1rem);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+
+        #notification.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+    <!-- Google Fonts for Typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>News Aggregator</h1>
+            <div style="display: flex; gap: 1rem; align-items: center;">
+                <form method="GET" action="/" style="display: flex; align-items: center;">
+                    <select name="source" onchange="this.form.submit()" style="padding: 0.75rem; border-radius: 0.5rem; background: var(--surface-color); color: var(--text-primary); border: 1px solid var(--border-color); font-family: inherit; font-size: 0.875rem; cursor: pointer; outline: none;">
+                        <option value="">All Sources</option>
+                        {% for src in sources %}
+                        <option value="{{ src }}" {% if src == current_source %}selected{% endif %}>{{ src }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+                <button class="btn" onclick="triggerScrape()">Refresh News</button>
+            </div>
+        </header>
+
+        <main class="grid">
+            {% for article in articles %}
+            <article class="card">
+                <span class="source-badge">{{ article.source }}</span>
+                <a href="{{ article.link }}" target="_blank" rel="noopener noreferrer" class="card-title">
+                    {{ article.title }}
+                </a>
+                <div class="card-footer">
+                    <span>{{ article.scraped_at.strftime('%b %d, %Y') }}</span>
+                </div>
+            </article>
+            {% else %}
+            <p style="color: var(--text-secondary);">No news articles found. Click "Refresh News" to start scraping!</p>
+            {% endfor %}
+        </main>
+
+        {% if total_pages > 1 %}
+        <div style="display: flex; justify-content: center; align-items: center; gap: 1.5rem; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color);">
+            {% if current_page > 1 %}
+            <a href="/?page={{ current_page - 1 }}{% if current_source %}&source={{ current_source }}{% endif %}" class="btn" style="text-decoration: none; background-color: var(--surface-color); border: 1px solid var(--border-color);">&laquo; Previous</a>
+            {% else %}
+            <button class="btn" style="visibility: hidden;">&laquo; Previous</button>
+            {% endif %}
+            
+            <span style="color: var(--text-secondary); font-size: 0.875rem;">Page {{ current_page }} of {{ total_pages }}</span>
+            
+            {% if current_page < total_pages %}
+            <a href="/?page={{ current_page + 1 }}{% if current_source %}&source={{ current_source }}{% endif %}" class="btn" style="text-decoration: none; background-color: var(--surface-color); border: 1px solid var(--border-color);">Next &raquo;</a>
+            {% else %}
+            <button class="btn" style="visibility: hidden;">Next &raquo;</button>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div id="notification">Scraping started! Refresh the page in a few moments.</div>
+
+    <script>
+        async function triggerScrape() {
+            try {
+                const response = await fetch('/scrape', { method: 'POST' });
+                if (response.ok) {
+                    const notification = document.getElementById('notification');
+                    notification.classList.add('show');
+                    setTimeout(() => {
+                        notification.classList.remove('show');
+                    }, 4000);
+                }
+            } catch (error) {
+                console.error('Error triggering scrape:', error);
+                alert('Failed to start scraping.');
+            }
+        }
+    </script>
+</body>
+</html>

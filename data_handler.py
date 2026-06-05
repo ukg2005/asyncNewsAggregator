@@ -1,15 +1,25 @@
-from datetime import datetime
-import json
+import logging
+from models import Article
+from database import engine
+from sqlmodel import Session, select
 
 class DataHandler():
     @staticmethod
-    def save(articles, filename='news.json'):
-        output = {
-            'scraped_at': datetime.now().isoformat(),
-            'total_articles': len(articles),
-            'articles': articles
-        }
-        with open(filename, 'w') as fp:
-            json.dump(output, fp, indent=4, ensure_ascii=False)
-        print(f'Successfully saved {len(articles)} to {filename}')
+    def save(articles):
+        saved_count = 0
+        with Session(engine) as session:
+            for item in articles:
+                # Check if article already exists by link
+                existing = session.exec(select(Article).where(Article.link == item.get("Link"))).first()
+                if not existing:
+                    article = Article(
+                        title=item.get("Title"),
+                        link=item.get("Link"),
+                        source=item.get("Source")
+                    )
+                    session.add(article)
+                    saved_count += 1
+            session.commit()
         
+        logging.info(f'Successfully saved {saved_count} new articles to the database.')
+        print(f'Successfully saved {saved_count} new articles to the database.')

@@ -1,6 +1,6 @@
 # Async News Aggregator
 
-A Python project that concurrently scrapes headlines and links from multiple news websites using `asyncio` and `aiohttp`, then saves the results to a JSON file.
+A Python project that concurrently scrapes headlines and links from multiple news websites using `asyncio` and `aiohttp`, and serves them through a modern **FastAPI** web dashboard backed by a **SQLite** database.
 
 ---
 
@@ -14,11 +14,15 @@ asyncNewsAggregator/
 ├── verge_scraper.py        # The Verge scraper
 ├── manager.py              # Orchestrates all scrapers concurrently
 ├── decorators.py           # Retry decorator with exponential backoff
-├── data_handler.py         # Saves results to JSON
-├── main.py                 # Entry point
-├── example.py              # Standalone reference script (books.toscrape.com)
+├── data_handler.py         # Saves results to the SQLite database
+├── models.py               # SQLModel schemas for data validation
+├── database.py             # SQLite configuration and engine
+├── main.py                 # FastAPI application and routes
+├── templates/
+│   └── index.html          # Jinja2 template for the dashboard UI
+├── example.py              # Standalone reference script
 ├── test_bbc_scraper.py     # Unit test for the BBC scraper
-├── news.json               # Output file (generated at runtime)
+├── database.db             # SQLite database (generated at runtime)
 ├── scraper.log             # Log file (generated at runtime)
 └── requirements.txt        # Python dependencies
 ```
@@ -27,19 +31,16 @@ asyncNewsAggregator/
 
 ## How It Works
 
-### 1. Entry Point — `main.py`
+### 1. The Web Server — `main.py`
 
-Instantiates one scraper per news source, passes them to `NewsAggregator`, runs them all, and saves the results.
+The project is driven by a **FastAPI** web server. It provides endpoints to view the aggregated news and trigger background scraping tasks.
 
-```
-BBCScraper, TechCrunchScraper, VergeScraper
-        ↓
-  NewsAggregator.run_all()    ← runs all scrapers concurrently
-        ↓
-  DataHandler.save()          ← writes output to news.json
-```
+- `GET /`: Renders the sleek UI dashboard using Jinja2 templates, complete with pagination and source filtering.
+- `GET /articles`: A REST endpoint returning scraped articles from the database.
+- `POST /scrape`: Triggers the async `NewsAggregator.run_all()` in the background without blocking the API.
 
 ---
+
 
 ### 2. Base Class — `base_scraper.py`
 
@@ -122,24 +123,11 @@ async with aiohttp.ClientSession() as session:
 
 ---
 
-### 6. Data Handler — `data_handler.py`
+### 6. Data Handler & Database — `data_handler.py`, `models.py`, `database.py`
 
-**`DataHandler.save(articles, filename)`** writes the aggregated results to a JSON file.
+We use **SQLModel** (which combines Pydantic and SQLAlchemy) to enforce strict schema validation and manage the SQLite database.
 
-Output format:
-```json
-{
-    "scraped_at": "2026-01-21T21:42:06.676299",
-    "total_articles": 184,
-    "articles": [
-        { "Title": "...", "Link": "...", "Source": "..." }
-    ]
-}
-```
-
-- `scraped_at`: ISO 8601 timestamp of when the scrape ran
-- `total_articles`: total count of all articles collected
-- `articles`: flat list of article dicts from all sources
+**`DataHandler.save(articles)`** iterates over the newly scraped articles and checks the database for existing links. It automatically filters out duplicate articles so your database stays clean across multiple scraping runs.
 
 ---
 
@@ -164,13 +152,14 @@ A self-contained async scraper for `books.toscrape.com`. It is **not part of the
 
 | Package | Purpose |
 |---------|---------|
-| `aiohttp` | Async HTTP client for making non-blocking web requests |
-| `beautifulsoup4` / `bs4` | HTML parsing |
+| `fastapi` | High-performance async web framework |
+| `uvicorn` | ASGI web server to run FastAPI |
+| `sqlmodel` | Database ORM and Pydantic validation |
+| `jinja2` | HTML template rendering for the UI |
+| `aiohttp` | Async HTTP client for scraping |
+| `beautifulsoup4` | HTML parsing |
 | `pytest` | Test runner |
 | `pytest-asyncio` | Async test support for pytest |
-| `requests` | Synchronous HTTP (used in example.py context) |
-| `colorama` | Cross-platform terminal color output |
-| `certifi` | SSL certificate bundle for HTTPS |
 
 ---
 
@@ -180,11 +169,14 @@ A self-contained async scraper for `books.toscrape.com`. It is **not part of the
 # Install dependencies
 pip install -r requirements.txt
 
-# Run the scraper
-python main.py
+# Start the FastAPI server
+uvicorn main:app --reload
 
-# Run tests
-pytest test_bbc_scraper.py
+# Open your browser and go to:
+# http://127.0.0.1:8000/
 ```
 
-Output is saved to `news.json` and logs are written to `scraper.log`.
+To run the unit tests:
+```bash
+pytest test_bbc_scraper.py
+```
